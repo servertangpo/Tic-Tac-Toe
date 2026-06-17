@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tic Tac Toe</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d14;
+    --surface: #16161f;
+    --surface2: #1e1e2d;
+    --x-color: #e05c7a;
+    --o-color: #5c9ee0;
+    --x-glow: rgba(224, 92, 122, 0.35);
+    --o-glow: rgba(92, 158, 224, 0.35);
+    --accent: #a78bfa;
+    --text: #f0eeff;
+    --muted: #6b6b8a;
+    --border: #2a2a3d;
+    --win-line: #a78bfa;
+    --cell-size: min(28vw, 120px);
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: 'Space Grotesk', sans-serif;
+    color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: 16px;
+    gap: 0;
+    background:
+      radial-gradient(ellipse at 20% 10%, rgba(167,139,250,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(92,158,224,0.07) 0%, transparent 50%),
+      var(--bg);
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .title {
+    font-size: clamp(22px, 6vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #e05c7a, #a78bfa, #5c9ee0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* MODE SELECT */
+  .mode-select {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 5px;
+    border: 1px solid var(--border);
+  }
+
+  .mode-btn {
+    padding: 8px 18px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .mode-btn.active {
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+
+  /* SCOREBOARD */
+  .scoreboard {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    width: 100%;
+    max-width: 360px;
+  }
+
+  .score-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 8px;
+    text-align: center;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .score-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: inherit;
+  }
+
+  .score-card.x-card::before { background: radial-gradient(circle at 50% 0%, var(--x-glow), transparent 70%); }
+  .score-card.o-card::before { background: radial-gradient(circle at 50% 0%, var(--o-glow), transparent 70%); }
+  .score-card.draw-card::before { background: radial-gradient(circle at 50% 0%, rgba(167,139,250,0.15), transparent 70%); }
+
+  .score-card.active-turn::before { opacity: 1; }
+
+  .score-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .score-card.x-card .score-label { color: var(--x-color); }
+  .score-card.o-card .score-label { color: var(--o-color); }
+  .score-card.draw-card .score-label { color: var(--accent); }
+
+  .score-num {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .score-card.x-card .score-num { color: var(--x-color); }
+  .score-card.o-card .score-num { color: var(--o-color); }
+  .score-card.draw-card .score-num { color: var(--accent); }
+
+  .turn-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    margin: 5px auto 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .score-card.active-turn .turn-dot { opacity: 1; }
+
+  /* STATUS */
+  .status {
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 16px;
+    min-height: 22px;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+
+  .status.x-turn { color: var(--x-color); }
+  .status.o-turn { color: var(--o-color); }
+  .status.win { color: var(--accent); font-size: 17px; }
+  .status.draw { color: var(--accent); }
+
+  /* BOARD WRAPPER */
+  .board-wrapper {
+    position: relative;
+    margin-bottom: 20px;
+  }
+
+  /* GRID */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, var(--cell-size));
+    grid-template-rows: repeat(3, var(--cell-size));
+    gap: 10px;
+  }
+
+  .cell {
+    width: var(--cell-size);
+    height: var(--cell-size);
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .cell:active { transform: scale(0.93); }
+
+  .cell.played { cursor: default; }
+  .cell.played:active { transform: none; }
+
+  .cell.hover-x { background: rgba(224, 92, 122, 0.06); border-color: rgba(224, 92, 122, 0.25); }
+  .cell.hover-o { background: rgba(92, 158, 224, 0.06); border-color: rgba(92, 158, 224, 0.25); }
+
+  .cell.win-cell { border-color: var(--win-line); background: rgba(167,139,250,0.08); }
+
+  /* X and O SVGs */
+  .cell svg {
+    width: 55%;
+    height: 55%;
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+    transition: opacity 0.25s cubic-bezier(0.34,1.56,0.64,1), transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .cell.played svg { opacity: 1; transform: scale(1) rotate(0); }
+  .cell.win-cell svg { filter: drop-shadow(0 0 6px currentColor); }
+
+  /* WIN LINE OVERLAY */
+  .win-line-canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 20px;
+  }
+
+  /* BUTTONS */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 13px 28px;
+    border-radius: 13px;
+    border: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: all 0.18s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .btn:active { transform: scale(0.95); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #a78bfa, #7c5cbf);
+    color: #fff;
+    box-shadow: 0 4px 18px rgba(167,139,250,0.3);
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+  }
+
+  /* AI THINKING */
+  .thinking-dots {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  .thinking-dots span {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--o-color);
+    animation: blink 1.2s infinite;
+  }
+
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+
+  /* WIN POPUP */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  .overlay.show { opacity: 1; pointer-events: all; }
+
+  .popup {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 24px;
+    padding: 32px 28px;
+    text-align: center;
+    max-width: 300px;
+    width: 90%;
+    transform: translateY(30px) scale(0.95);
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .overlay.show .popup { transform: translateY(0) scale(1); }
+
+  .popup-emoji { font-size: 52px; margin-bottom: 12px; }
+  .popup-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .popup-sub { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+
+  .popup .btn { width: 100%; margin-bottom: 10px; }
+  .popup .btn:last-child { margin-bottom: 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title">Tic Tac Toe</div>
+  <div class="subtitle">Classic · Fast · Fun</div>
+</div>
+
+<div class="mode-select">
+  <button class="mode-btn active" id="mode2p" onclick="setMode('2p')">👥 2 Players</button>
+  <button class="mode-btn" id="modeAI" onclick="setMode('ai')">🤖 vs AI</button>
+</div>
+
+<div class="scoreboard">
+  <div class="score-card x-card active-turn" id="cardX">
+    <div class="score-label" id="labelX">Player X</div>
+    <div class="score-num" id="scoreX">0</div>
+    <div class="turn-dot"></div>
+  </div>
+  <div class="score-card draw-card" id="cardD">
+    <div class="score-label">Draw</div>
+    <div class="score-num" id="scoreD">0</div>
+    <div class="turn-dot"></div>
+  </div>
+  <div class="score-card o-card" id="cardO">
+    <div class="score-label" id="labelO">Player O</div>
+    <div class="score-num" id="scoreO">0</div>
+    <div class="turn-dot"></div>
+  </div>
+</div>
+
+<div class="status x-turn" id="status">X's turn</div>
+
+<div class="board-wrapper">
+  <canvas class="win-line-canvas" id="winCanvas"></canvas>
+  <div class="board" id="board"></div>
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-primary" onclick="resetGame()">New Game</button>
+  <button class="btn btn-secondary" onclick="resetScore()">Reset Score</button>
+</div>
+
+<!-- Popup -->
+<div class="overlay" id="overlay">
+  <div class="popup">
+    <div class="popup-emoji" id="popupEmoji">🎉</div>
+    <div class="popup-title" id="popupTitle">Player X Wins!</div>
+    <div class="popup-sub" id="popupSub">Great move!</div>
+    <button class="btn btn-primary" onclick="resetGame(); closePopup()">Play Again</button>
+    <button class="btn btn-secondary" onclick="closePopup()">View Board</button>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let board = Array(9).fill(null);
+let currentPlayer = 'X';
+let gameOver = false;
+let mode = '2p'; // '2p' or 'ai'
+let scores = { X: 0, O: 0, D: 0 };
+let aiThinking = false;
+
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+// ── Build Board ──
+function buildBoard() {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.index = i;
+    cell.innerHTML = `
+      <svg id="mark${i}" viewBox="0 0 44 44" fill="none"></svg>
+    `;
+    cell.addEventListener('click', () => handleClick(i));
+    cell.addEventListener('mouseenter', () => hoverCell(i, true));
+    cell.addEventListener('mouseleave', () => hoverCell(i, false));
+    cell.addEventListener('touchstart', () => hoverCell(i, true), { passive: true });
+    el.appendChild(cell);
+  }
+  resizeCanvas();
+}
+
+function hoverCell(i, enter) {
+  if (gameOver || board[i] || aiThinking) return;
+  const cell = getCell(i);
+  if (enter) cell.classList.add(currentPlayer === 'X' ? 'hover-x' : 'hover-o');
+  else { cell.classList.remove('hover-x', 'hover-o'); }
+}
+
+// ── Click ──
+function handleClick(i) {
+  if (gameOver || board[i] || aiThinking) return;
+  if (mode === 'ai' && currentPlayer === 'O') return;
+  playMove(i);
+  if (mode === 'ai' && !gameOver) triggerAI();
+}
+
+function playMove(i) {
+  board[i] = currentPlayer;
+  renderMark(i, currentPlayer);
+  const win = checkWin();
+  if (win) { endGame(win); return; }
+  if (board.every(Boolean)) { endDraw(); return; }
+  currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+  updateStatus();
+  updateTurnCards();
+}
+
+// ── AI ──
+function triggerAI() {
+  if (gameOver) return;
+  aiThinking = true;
+  updateStatusThinking();
+  setTimeout(() => {
+    const move = getBestMove();
+    aiThinking = false;
+    playMove(move);
+  }, 480);
+}
+
+function getBestMove() {
+  // Try to win
+  for (let i = 0; i < 9; i++) {
+    if (!board[i]) {
+      board[i] = 'O';
+      if (checkWin()) { board[i] = null; return i; }
+      board[i] = null;
+    }
+  }
+  // Block X
+  for (let i = 0; i < 9; i++) {
+    if (!board[i]) {
+      board[i] = 'X';
+      if (checkWin()) { board[i] = null; return i; }
+      board[i] = null;
+    }
+  }
+  // Minimax
+  let best = -Infinity, move = -1;
+  for (let i = 0; i < 9; i++) {
+    if (!board[i]) {
+      board[i] = 'O';
+      const score = minimax(board, 0, false);
+      board[i] = null;
+      if (score > best) { best = score; move = i; }
+    }
+  }
+  return move;
+}
+
+function minimax(b, depth, isMax) {
+  const w = checkWin();
+  if (w) return isMax ? -10 + depth : 10 - depth;
+  if (b.every(Boolean)) return 0;
+  let best = isMax ? -Infinity : Infinity;
+  for (let i = 0; i < 9; i++) {
+    if (!b[i]) {
+      b[i] = isMax ? 'O' : 'X'; // flipped: maximizing = O's turn
+      // Actually fix: isMax = it's O's turn maximizing
+      const s = minimax(b, depth + 1, !isMax);
+      b[i] = null;
+      best = isMax ? Math.max(best, s) : Math.min(best, s);
+    }
+  }
+  return best;
+}
+
+// ── Win/Draw ──
+function checkWin() {
+  for (const [a,b,c] of WINS) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c])
+      return [a, b, c];
+  }
+  return null;
+}
+
+function endGame(combo) {
+  gameOver = true;
+  scores[currentPlayer]++;
+  updateScoreDisplay();
+  highlightWin(combo);
+  drawWinLine(combo);
+  setTimeout(() => showPopup(currentPlayer, false), 500);
+  document.getElementById('status').textContent = '';
+}
+
+function endDraw() {
+  gameOver = true;
+  scores.D++;
+  updateScoreDisplay();
+  document.getElementById('status').className = 'status draw';
+  document.getElementById('status').textContent = "It's a draw!";
+  setTimeout(() => showPopup(null, true), 500);
+}
+
+// ── Render ──
+function renderMark(i, player) {
+  const svg = document.getElementById(`mark${i}`);
+  const cell = getCell(i);
+  cell.classList.add('played');
+  cell.classList.remove('hover-x', 'hover-o');
+  if (player === 'X') {
+    svg.setAttribute('stroke', 'var(--x-color)');
+    svg.innerHTML = `
+      <line x1="10" y1="10" x2="34" y2="34" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="34" y1="10" x2="10" y2="34" stroke-width="4.5" stroke-linecap="round"/>
+    `;
+  } else {
+    svg.setAttribute('stroke', 'var(--o-color)');
+    svg.innerHTML = `<circle cx="22" cy="22" r="13" stroke-width="4.5"/>`;
+  }
+  requestAnimationFrame(() => svg.parentElement.classList.add('played'));
+}
+
+function highlightWin(combo) {
+  combo.forEach(i => getCell(i).classList.add('win-cell'));
+}
+
+// ── Win Line ──
+function resizeCanvas() {
+  const canvas = document.getElementById('winCanvas');
+  const wrapper = document.querySelector('.board-wrapper');
+  canvas.width = wrapper.offsetWidth;
+  canvas.height = wrapper.offsetHeight;
+}
+
+function drawWinLine(combo) {
+  const canvas = document.getElementById('winCanvas');
+  const ctx = canvas.getContext('2d');
+  const cells = document.querySelectorAll('.cell');
+  const wrapper = document.querySelector('.board-wrapper');
+  const wRect = wrapper.getBoundingClientRect();
+
+  const getCenter = (i) => {
+    const r = cells[i].getBoundingClientRect();
+    return {
+      x: r.left - wRect.left + r.width / 2,
+      y: r.top - wRect.top + r.height / 2
+    };
+  };
+
+  const start = getCenter(combo[0]);
+  const end = getCenter(combo[2]);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = 'rgba(167,139,250,0.85)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(167,139,250,0.8)';
+  ctx.shadowBlur = 15;
+
+  let progress = 0;
+  function animate() {
+    progress += 0.06;
+    if (progress > 1) progress = 1;
+    const cx = start.x + (end.x - start.x) * progress;
+    const cy = start.y + (end.y - start.y) * progress;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+    if (progress < 1) requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ── Status ──
+function updateStatus() {
+  const el = document.getElementById('status');
+  if (mode === 'ai') {
+    el.className = `status ${currentPlayer === 'X' ? 'x-turn' : 'o-turn'}`;
+    el.textContent = currentPlayer === 'X' ? "Your turn" : "AI's turn";
+  } else {
+    el.className = `status ${currentPlayer === 'X' ? 'x-turn' : 'o-turn'}`;
+    el.textContent = `${currentPlayer}'s turn`;
+  }
+}
+
+function updateStatusThinking() {
+  const el = document.getElementById('status');
+  el.className = 'status o-turn';
+  el.innerHTML = `AI thinking <span class="thinking-dots"><span></span><span></span><span></span></span>`;
+}
+
+function updateTurnCards() {
+  document.getElementById('cardX').classList.toggle('active-turn', currentPlayer === 'X');
+  document.getElementById('cardO').classList.toggle('active-turn', currentPlayer === 'O');
+}
+
+// ── Score ──
+function updateScoreDisplay() {
+  document.getElementById('scoreX').textContent = scores.X;
+  document.getElementById('scoreO').textContent = scores.O;
+  document.getElementById('scoreD').textContent = scores.D;
+}
+
+// ── Mode ──
+function setMode(m) {
+  mode = m;
+  document.getElementById('mode2p').classList.toggle('active', m === '2p');
+  document.getElementById('modeAI').classList.toggle('active', m === 'ai');
+  document.getElementById('labelX').textContent = m === 'ai' ? 'You (X)' : 'Player X';
+  document.getElementById('labelO').textContent = m === 'ai' ? 'AI (O)' : 'Player O';
+  scores = { X: 0, O: 0, D: 0 };
+  updateScoreDisplay();
+  resetGame();
+}
+
+// ── Reset ──
+function resetGame() {
+  board = Array(9).fill(null);
+  currentPlayer = 'X';
+  gameOver = false;
+  aiThinking = false;
+  buildBoard();
+  updateStatus();
+  updateTurnCards();
+  document.getElementById('winCanvas').getContext('2d').clearRect(0, 0, 9999, 9999);
+}
+
+function resetScore() {
+  scores = { X: 0, O: 0, D: 0 };
+  updateScoreDisplay();
+  resetGame();
+}
+
+// ── Popup ──
+function showPopup(winner, isDraw) {
+  const overlay = document.getElementById('overlay');
+  if (isDraw) {
+    document.getElementById('popupEmoji').textContent = '🤝';
+    document.getElementById('popupTitle').textContent = "It's a Draw!";
+    document.getElementById('popupSub').textContent = 'Perfectly matched!';
+  } else {
+    const isAI = mode === 'ai' && winner === 'O';
+    const isYou = mode === 'ai' && winner === 'X';
+    document.getElementById('popupEmoji').textContent = isAI ? '🤖' : '🎉';
+    document.getElementById('popupTitle').textContent =
+      isYou ? 'You Win!' : isAI ? 'AI Wins!' : `Player ${winner} Wins!`;
+    document.getElementById('popupSub').textContent =
+      isYou ? 'Brilliant play!' : isAI ? 'Better luck next time!' : 'Well played!';
+  }
+  overlay.classList.add('show');
+}
+
+function closePopup() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ── Helpers ──
+function getCell(i) {
+  return document.querySelectorAll('.cell')[i];
+}
+
+// ── Init ──
+window.addEventListener('resize', () => { resizeCanvas(); });
+buildBoard();
+updateTurnCards();
+</script>
+</body>
+</html>
